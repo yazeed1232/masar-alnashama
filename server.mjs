@@ -3,7 +3,14 @@ import {readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {pathToFileURL} from 'node:url';
 const {MASAR_URL:url,MASAR_GATEWAY_KEY:key,PORT=8080}=process.env;
-const page=readFileSync(new URL('./student.html',import.meta.url));
+const origin='https://masar-alnashama.onrender.com/';
+const raw=(process.env.GOOGLE_SITE_VERIFICATION||'').trim();
+const token=(raw.match(/\bcontent\s*=\s*["']([a-zA-Z0-9_-]+)["']/i)||[])[1]||raw;
+const tag=/^[a-zA-Z0-9_-]{1,200}$/.test(token)?'<meta name="google-site-verification" content="'+token+'">':'';
+const homeHead='<head>'+tag+'<link rel="canonical" href="'+origin+'"><meta name="description" content="مسار النشامى لطلبة الدبلوم العالي لإعداد المعلمين في جامعة مؤتة. ابحث عن مدارس التدريب الميداني القريبة، وقدّم طلب التسكين وتابع نتيجته وحمّل كتاب التسكين بعد القبول.">';
+const source=readFileSync(new URL('./student.html',import.meta.url),'utf8');
+const page=Buffer.from(source.replace('<head>','').replace('<meta charset="utf-8">','<meta charset="utf-8">'+homeHead).replace('lang="ar" dir="rtl"><meta charset="utf-8"><head>','lang="ar" dir="rtl"><head><meta charset="utf-8">').replace(/<title>[^<]*<\/title>/,'<title>مسار النشامى | تسكين طلبة الدبلوم العالي في مدارس التدريب الميداني – جامعة مؤتة</title>'));
+
 const gz=gzipSync(page);
 async function upstream(op,args){
  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,args,key}),signal:AbortSignal.timeout(35000)});
@@ -45,6 +52,16 @@ export function build(remote=upstream){
   function send(d){res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(d))}
   const path=req.url.split('?',1)[0];
   res.setHeader('X-Frame-Options','DENY');
+  const browse=req.method==='GET'||req.method==='HEAD';
+  if(browse&&path==='/robots.txt'){
+   res.setHeader('Content-Type','text/plain; charset=utf-8');
+   return res.end('User-agent: *\nAllow: /\nDisallow: /rpc\nSitemap: '+origin+'sitemap.xml\n')
+  }
+  if(browse&&path==='/sitemap.xml'){
+   res.setHeader('Content-Type','application/xml; charset=utf-8');
+   return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+origin+'</loc></url></urlset>')
+  }
+  if(path!=='/'||!browse)res.setHeader('X-Robots-Tag','noindex, nofollow, nosnippet');
   if(req.method==='GET'&&path==='/verify'){
    const id=new URLSearchParams(req.url.slice(req.url.indexOf('?')+1)).get('verify');
    if(!/^[a-f0-9]{32}$/.test(id)){res.writeHead(400);return res.end('Invalid QR')}
@@ -56,7 +73,7 @@ export function build(remote=upstream){
     return res.end(data.result.replace('<html lang="ar" dir="rtl">','<html lang="ar" dir="rtl"><meta name="viewport" content="width=device-width, initial-scale=1">'))
    }catch{res.writeHead(503,{'Content-Type':'text/plain; charset=utf-8'});return res.end('تعذّر التحقق حاليًا. حاول مجددًا.')}
   }
-  if(req.method==='GET'&&(path==='/'||path==='/admin')){
+  if(browse&&(path==='/'||path==='/admin')){
    const encoded=/\bgzip\b/.test(req.headers['accept-encoding']||'');
    res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Vary','Accept-Encoding');
    if(encoded)res.setHeader('Content-Encoding','gzip');return res.end(encoded?gz:page)
