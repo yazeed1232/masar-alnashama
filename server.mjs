@@ -43,18 +43,36 @@ export function build(remote=upstream){
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Cache-Control','no-store');
   function send(d){res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(d))}
-  if(req.method==='GET'&&req.url==='/'){
+  const path=req.url.split('?',1)[0];
+  res.setHeader('X-Frame-Options','DENY');
+  if(req.method==='GET'&&path==='/verify'){
+   const id=new URLSearchParams(req.url.slice(req.url.indexOf('?')+1)).get('verify');
+   if(!/^[a-f0-9]{32}$/.test(id)){res.writeHead(400);return res.end('Invalid QR')}
+   try{
+    const data=await reads(()=>remote('verifyDocument',[id]));
+    if(typeof data.result!=='string')throw Error();
+    res.setHeader('Content-Type','text/html; charset=utf-8');
+    res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    return res.end(data.result.replace('<html lang="ar" dir="rtl">','<html lang="ar" dir="rtl"><meta name="viewport" content="width=device-width, initial-scale=1">'))
+   }catch{res.writeHead(503,{'Content-Type':'text/plain; charset=utf-8'});return res.end('تعذّر التحقق حاليًا. حاول مجددًا.')}
+  }
+  if(req.method==='GET'&&(path==='/'||path==='/admin')){
    const encoded=/\bgzip\b/.test(req.headers['accept-encoding']||'');
    res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Vary','Accept-Encoding');
    if(encoded)res.setHeader('Content-Encoding','gzip');return res.end(encoded?gz:page)
   }
-  if(req.url==='/admin'&&req.method==='GET'){res.writeHead(302,{Location:url});return res.end()}
-  if(req.method!=='POST'||req.url!=='/rpc'||req.headers['content-type']!=='application/json'){res.writeHead(404);return res.end()}
+
+  if(req.method!=='POST'||path!=='/rpc'||req.headers['content-type']!=='application/json'){res.writeHead(404);return res.end()}
   try{
    let raw='';req.setEncoding('utf8');
    for await(const chunk of req){raw+=chunk;if(raw.length>4000)throw Error('size')}
    const {op,args}=JSON.parse(raw);
    if(!Array.isArray(args))throw Error('params');
+   if((op==='state'&&args[0])||['loginDashboard','logout','savePerson','updatePassword','intake','decide','setPoint'].includes(op)){
+    const out=await reads(()=>remote(op==='state'?'leaderState':op,args));
+    if(out.result&&['decide','setPoint'].includes(op)){seq++;expiry=0}
+    return send(out)
+   }
    if(op==='state'){
     const data=await state();
     if(args[1]&&args[1]===data.result.version){

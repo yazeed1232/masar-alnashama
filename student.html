@@ -807,7 +807,7 @@ body.still .mnFlight,body.still .mnTrail{display:none}
 <div class="mnWelcome">
 <div class="mnStack">
 <div id="mnMarks"></div>
-<div class="mnName">مسار النشامى</div><div class="vLabel" dir="ltr">MASAR PRO 2.1</div>
+<div class="mnName">مسار النشامى</div><div class="vLabel" dir="ltr">MASAR PRO 2.2</div>
 <div class="mnSub">الدبلوم العالي لإعداد المعلمين</div>
 <div class="mnDivider"><i></i>✦<i></i></div>
 <h2>أهلا بمعلمي المستقبل</h2>
@@ -876,7 +876,7 @@ body.still .mnFlight,body.still .mnTrail{display:none}
 </div>
 <section id="admin" hidden>
 <section id="proHead">
-<div class="proTop"><span id="proAvatar"></span><div><small>لوحة قائد الشراكات · <b dir="ltr">PRO 2.1</b></small><h2 id="proName"></h2><small id="proUnit"></small></div><button id="out">تسجيل الخروج</button></div>
+<div class="proTop"><span id="proAvatar"></span><div><small>لوحة قائد الشراكات · <b dir="ltr">PRO 2.2</b></small><h2 id="proName"></h2><small id="proUnit"></small></div><button id="out">تسجيل الخروج</button></div>
 <div class="proTools"><button id="personBtn">بياناتي</button><button id="pwBtn">تغيير كلمة المرور</button><button id="insight">تقرير التسكين</button><button id="intakeBtn"></button></div>
 </section><button id="pwWarning" hidden>كلمة المرور الأولية مستخدمة. اضغط لتغييرها الآن.</button>
 
@@ -1285,7 +1285,11 @@ function letterButton(ref,uid){
  btn.onclick=async()=>{
   btn.disabled=true;btn.textContent='جارٍ تجهيز الكتاب…';$('err').textContent='';
   try{
-   const doc=await call('placementLetter',ref,uid),pdf=await makeLetter(doc);
+   const doc=await call('placementLetter',ref,uid);
+   const code=new URL(doc.verify).searchParams.get('verify');
+   if(!/^[0-9a-f]{32}$/.test(code))throw Error('تعذر تجهيز رمز التحقق');
+   doc.verify=location.origin+'/verify?verify='+code;
+   const pdf=await makeLetter(doc);
    if(!btn.isConnected||!$('modal').open)return;
    const a=document.createElement('a'),url=URL.createObjectURL(pdf);
    a.href=url;a.download='كتاب التسكين.pdf';a.target='_blank';a.rel='noopener';
@@ -2690,7 +2694,7 @@ function leave(){
 $('out').onclick=returnGate;$('home').onclick=leave;
 $('manage').onclick=()=>{
  if(token)return;
- popup('<h3>قائد الشراكات · PRO 2.1</h3><small>بعد الدخول ستظهر بياناتي وتغيير كلمة المرور وتقرير التسكين.</small><form><label>كلمة المرور<input type="password" name="pwd" dir="ltr" autocomplete="current-password" required></label><button type="submit">دخول الإدارة</button></form>');
+ popup('<h3>قائد الشراكات · PRO 2.2</h3><small>بعد الدخول ستظهر بياناتي وتغيير كلمة المرور وتقرير التسكين.</small><form><label>كلمة المرور<input type="password" name="pwd" dir="ltr" autocomplete="current-password" required></label><button type="submit">دخول الإدارة</button></form>');
  formTask(async v=>{
   const session=await call('loginDashboard',v.pwd,store.version||''),k=session.id;
   if(!$('modal').open||!$('inside').querySelector('[name=pwd]'))return;
@@ -2805,6 +2809,6 @@ $('xls').onclick=()=>{
 
 $('json').onclick=()=>download('all.json','application/json',JSON.stringify({headers, ...store},null,2));
 $('print').onclick=()=>window.print();
-$('manage').onclick=$('enterLeader').onclick=()=>location.assign('/admin');const bootData=null;if(bootData)refresh(bootData);
+if(location.pathname==='/admin')$('enterLeader').click();const bootData=null;if(bootData)refresh(bootData);
 
 </script></body></html>
