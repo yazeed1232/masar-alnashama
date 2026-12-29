@@ -74,6 +74,7 @@ export function build(remote=upstream){
    }catch{res.writeHead(503,{'Content-Type':'text/plain; charset=utf-8'});return res.end('تعذّر التحقق حاليًا. حاول مجددًا.')}
   }
   if(browse&&(path==='/'||path==='/admin')){
+   res.setHeader('Referrer-Policy','strict-origin');
    const encoded=/\bgzip\b/.test(req.headers['accept-encoding']||'');
    res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Vary','Accept-Encoding');
    if(encoded)res.setHeader('Content-Encoding','gzip');return res.end(encoded?gz:page)
